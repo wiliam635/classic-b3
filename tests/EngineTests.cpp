@@ -1,8 +1,11 @@
 // Offline sound checks: finite output, headroom, level, pitch, percussion, release and Leslie stereo.
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <string>
 #include <functional>
 
 namespace
@@ -36,9 +39,9 @@ struct Render
         double re = 0, im = 0; size_t n = 0;
         for (auto i = (size_t) (from * rate); i < std::min((size_t) (to * rate), l.size()); ++i, ++n)
         {
-            const double w = 0.5 - 0.5 * std::cos(2 * M_PI * (double) n / ((to - from) * rate));
-            re += w * l[i] * std::cos(2 * M_PI * hz * (double) i / rate);
-            im += w * l[i] * std::sin(2 * M_PI * hz * (double) i / rate);
+            const double w = 0.5 - 0.5 * std::cos(2 * juce::MathConstants<double>::pi * (double) n / ((to - from) * rate));
+            re += w * l[i] * std::cos(2 * juce::MathConstants<double>::pi * hz * (double) i / rate);
+            im += w * l[i] * std::sin(2 * juce::MathConstants<double>::pi * hz * (double) i / rate);
         }
         return 4.0 * std::sqrt(re * re + im * im) / (double) std::max<size_t>(1, n);
     }

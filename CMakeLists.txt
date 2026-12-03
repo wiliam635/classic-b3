@@ -4,6 +4,9 @@ project(ClassicB3 VERSION 1.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(MSVC)
+    add_compile_options(/utf-8)   # the sources contain UTF-8 text
+endif()
 
 include(FetchContent)
 FetchContent_Declare(JUCE

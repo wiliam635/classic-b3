@@ -478,7 +478,8 @@ struct B3Editor::Face : juce::Component
             juce::PopupMenu menu;
             for (int i = 0; i < organ.getNumPrograms(); ++i)
                 menu.addItem(i + 1, organ.getProgramName(i), true, i == organ.getCurrentProgram());
-            menu.showMenuAsync(options(browseButton), [safe = juce::Component::SafePointer<Face>(this)](int r)
+            const juce::Component::SafePointer<Face> safe(this);   // MSVC rejects this as an init-capture
+            menu.showMenuAsync(options(browseButton), [safe](int r)
             {
                 if (safe != nullptr && r > 0) safe->organ.setCurrentProgram(r - 1);
             });
@@ -507,6 +508,7 @@ struct B3Editor::Face : juce::Component
     void settingsMenu()
     {
         juce::PopupMenu menu;
+        const juce::Component::SafePointer<Face> safe(this);
        #if JucePlugin_Build_Standalone
         if (organ.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
         {
@@ -518,13 +520,13 @@ struct B3Editor::Face : juce::Component
             menu.addSeparator();
         }
        #endif
-        menu.addItem("MIDI Learn", true, organ.isLearning(), [safe = juce::Component::SafePointer<Face>(this)]
+        menu.addItem("MIDI Learn", true, organ.isLearning(), [safe]
         {
             if (safe == nullptr) return;
             safe->organ.setLearning(! safe->organ.isLearning());
             safe->repaint();
         });
-        menu.addItem(juce::String::fromUTF8("Restaurar mapa MIDI padrão"), [safe = juce::Component::SafePointer<Face>(this)]
+        menu.addItem(juce::String::fromUTF8("Restaurar mapa MIDI padrão"), [safe]
         {
             if (safe != nullptr) safe->organ.forgetMappings();
         });
