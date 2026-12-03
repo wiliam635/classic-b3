@@ -3,17 +3,6 @@
 
 namespace
 {
-struct Preset { const char* name; int bars[9]; int perc, vibrato, leslie; float drive, click, reverb; };
-const Preset presets[] = {
-    {"Jazz 888",         {8,8,8,0,0,0,0,0,0}, 2, 0, 1, 0.10f, 0.25f, 0.12f},
-    {"Gospel",           {8,8,8,8,0,0,0,0,8}, 0, 6, 1, 0.15f, 0.25f, 0.22f},
-    {"Full Organ",       {8,8,8,8,8,8,8,8,8}, 0, 6, 2, 0.20f, 0.20f, 0.20f},
-    {"Rock",             {8,8,8,8,6,0,0,0,0}, 0, 0, 2, 0.65f, 0.35f, 0.10f},
-    {"Ballad",           {8,0,8,0,0,0,0,0,4}, 0, 6, 1, 0.05f, 0.10f, 0.30f},
-    {"Percussive Jazz",  {8,8,8,0,0,0,0,0,0}, 1, 3, 0, 0.12f, 0.30f, 0.12f},
-    {"Cathedral",        {6,4,8,7,2,4,0,2,3}, 0, 4, 1, 0.00f, 0.05f, 0.65f},
-};
-
 juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     using namespace juce;
@@ -156,26 +145,26 @@ void B3Processor::handleAsyncUpdate()
     learning.store(wasLearning);
 }
 
-int B3Processor::getNumPrograms() { return (int) std::size(presets); }
+int B3Processor::getNumPrograms() { return (int) OrganEngine::presets().size(); }
 
 const juce::String B3Processor::getProgramName(int i)
 {
-    return juce::isPositiveAndBelow(i, getNumPrograms()) ? presets[i].name : "";
+    return juce::isPositiveAndBelow(i, getNumPrograms()) ? OrganEngine::presets()[(size_t) i].name : "";
 }
 
 void B3Processor::setCurrentProgram(int i)
 {
     if (! juce::isPositiveAndBelow(i, getNumPrograms())) return;
     program = i;
-    const auto& p = presets[i];
+    const auto& p = OrganEngine::presets()[(size_t) i].params;
     const auto set = [this](const juce::String& id, float value)
     {
         auto* param = state.getParameter(id);
         param->setValueNotifyingHost(param->convertTo0to1(value));
     };
     const bool wasLearning = learning.exchange(false);
-    for (int b = 0; b < 9; ++b) set("bar" + juce::String(b), (float) p.bars[b]);
-    set("perc", (float) p.perc);
+    for (int b = 0; b < 9; ++b) set("bar" + juce::String(b), (float) p.bars[(size_t) b]);
+    set("perc", (float) p.percussion);
     set("percSoft", 0);
     set("percSlow", 0);
     set("vibrato", (float) p.vibrato);

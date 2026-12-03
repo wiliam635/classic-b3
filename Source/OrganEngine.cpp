@@ -25,6 +25,84 @@ const SineTable sine;
 float barLevel(int position) { return position <= 0 ? 0.0f : std::pow(10.0f, (float) (position - 8) * 3.0f / 20.0f); }
 }
 
+const std::vector<OrganEngine::Preset>& OrganEngine::presets()
+{
+    const auto make = [](std::array<int, 9> bars, int perc, int vibrato, int leslie,
+                         float drive, float click, float reverb)
+    {
+        Params p;
+        p.bars = bars;
+        p.percussion = perc;
+        p.vibrato = vibrato;
+        p.leslie = leslie;
+        p.drive = drive;
+        p.click = click;
+        p.reverb = reverb;
+        return p;
+    };
+    static const std::vector<Preset> list {
+        {"Jazz 888",        make({8,8,8,0,0,0,0,0,0}, 2, 0, 1, 0.10f, 0.25f, 0.12f)},
+        {"Gospel",          make({8,8,8,8,0,0,0,0,8}, 0, 6, 1, 0.15f, 0.25f, 0.22f)},
+        {"Full Organ",      make({8,8,8,8,8,8,8,8,8}, 0, 6, 2, 0.20f, 0.20f, 0.20f)},
+        {"Rock",            make({8,8,8,8,6,0,0,0,0}, 0, 0, 2, 0.65f, 0.35f, 0.10f)},
+        {"Ballad",          make({8,0,8,0,0,0,0,0,4}, 0, 6, 1, 0.05f, 0.10f, 0.30f)},
+        {"Percussive Jazz", make({8,8,8,0,0,0,0,0,0}, 1, 3, 0, 0.12f, 0.30f, 0.12f)},
+        {"Cathedral",       make({6,4,8,7,2,4,0,2,3}, 0, 4, 1, 0.00f, 0.05f, 0.65f)},
+    };
+    return list;
+}
+
+OrganEngine::Params OrganEngine::validated(Params p)
+{
+    const auto unit = [](float x, float fallback) { return std::isfinite(x) ? juce::jlimit(0.0f, 1.0f, x) : fallback; };
+    const Params d;
+    for (auto& b : p.bars) b = juce::jlimit(0, 8, b);
+    p.percussion = juce::jlimit(0, 2, p.percussion);
+    p.vibrato = juce::jlimit(0, 6, p.vibrato);
+    p.leslie = juce::jlimit(0, 2, p.leslie);
+    p.drive = unit(p.drive, d.drive);
+    p.click = unit(p.click, d.click);
+    p.leakage = unit(p.leakage, d.leakage);
+    p.reverb = unit(p.reverb, d.reverb);
+    p.volume = unit(p.volume, d.volume);
+    return p;
+}
+
+juce::ValueTree OrganEngine::toValueTree(const Params& source)
+{
+    const auto p = validated(source);
+    juce::ValueTree t("OrganParams");
+    for (int i = 0; i < 9; ++i) t.setProperty("bar" + juce::String(i), p.bars[(size_t) i], nullptr);
+    t.setProperty("perc", p.percussion, nullptr);
+    t.setProperty("percSoft", p.percSoft, nullptr);
+    t.setProperty("percSlow", p.percSlow, nullptr);
+    t.setProperty("vibrato", p.vibrato, nullptr);
+    t.setProperty("leslie", p.leslie, nullptr);
+    t.setProperty("drive", p.drive, nullptr);
+    t.setProperty("click", p.click, nullptr);
+    t.setProperty("leakage", p.leakage, nullptr);
+    t.setProperty("reverb", p.reverb, nullptr);
+    t.setProperty("volume", p.volume, nullptr);
+    return t;
+}
+
+OrganEngine::Params OrganEngine::fromValueTree(const juce::ValueTree& t)
+{
+    Params p;
+    for (int i = 0; i < 9; ++i) p.bars[(size_t) i] = t.getProperty("bar" + juce::String(i), p.bars[(size_t) i]);
+    p.percussion = t.getProperty("perc", p.percussion);
+    p.percSoft = t.getProperty("percSoft", p.percSoft);
+    p.percSlow = t.getProperty("percSlow", p.percSlow);
+    p.vibrato = t.getProperty("vibrato", p.vibrato);
+    p.leslie = t.getProperty("leslie", p.leslie);
+    p.drive = t.getProperty("drive", p.drive);
+    p.click = t.getProperty("click", p.click);
+    p.leakage = t.getProperty("leakage", p.leakage);
+    p.reverb = t.getProperty("reverb", p.reverb);
+    p.volume = t.getProperty("volume", p.volume);
+    return validated(p);
+}
+
 int OrganEngine::wheelFor(int note, int bar)
 {
     int n = note + barOffsets[(size_t) bar];

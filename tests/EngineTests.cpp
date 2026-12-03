@@ -204,6 +204,17 @@ int main()
         check(run({M::controllerEvent(1, 11, 127), M::allNotesOff(1)}) < 1.0e-4f, "all notes off");
     }
 
+    {   // Engine state round trip and clamping, as a host would use it.
+        auto p = base; p.bars = {1,2,3,4,5,6,7,8,0}; p.percussion = 2; p.vibrato = 5; p.leslie = 2; p.drive = 0.4f;
+        const auto xml = OrganEngine::toValueTree(p).toXmlString();
+        const auto q = OrganEngine::fromValueTree(juce::ValueTree::fromXml(xml));
+        check(q.bars == p.bars && q.percussion == 2 && q.vibrato == 5 && q.leslie == 2 && std::abs(q.drive - 0.4f) < 1.0e-4f,
+              "estado do motor");
+        p.bars[0] = 99; p.drive = NAN; p.leslie = -3;
+        const auto v = OrganEngine::validated(p);
+        check(v.bars[0] == 8 && std::isfinite(v.drive) && v.leslie == 0, "validacao");
+    }
+
     {   // Leslie: moving stereo image; fast modulates faster than slow; balance stays centred on average.
         const auto motion = [&](int leslie)
         {

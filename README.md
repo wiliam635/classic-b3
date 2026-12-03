@@ -5,7 +5,10 @@
 - 9 drawbars (um conjunto), percussão (2ª/3ª, soft, slow), vibrato/chorus V1–V3 e C1–C3
 - Leslie parado/lento/rápido, drive, key click, leakage, reverb, volume, 7 presets
 - MIDI: sustain (CC64), expressão (CC11), volume (CC7), CC1 = Leslie, CC12–20 = drawbars, MIDI Learn
-- Motor próprio, sem samples
+- Motor próprio, sem samples e sem código GPL de terceiros
+
+`Source/OrganEngine.*` é independente da interface e do wrapper (parâmetros validados e serializáveis em `ValueTree`),
+para ser reutilizado em outros hosts.
 
 ## Compilar
 

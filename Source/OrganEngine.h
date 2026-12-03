@@ -1,7 +1,11 @@
 // Classic B3: tonewheel organ engine (91 free-running wheels, one drawbar set).
+// Self-contained so another host (e.g. Classic Player) can reuse it: it needs only
+// juce_audio_basics, juce_dsp and juce_data_structures, never the app or plug-in wrapper.
+// It listens to every MIDI channel; the host filters channel and key range before calling.
 #pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
+#include <juce_data_structures/juce_data_structures.h>
 #include <array>
 #include <memory>
 #include <vector>
@@ -19,6 +23,12 @@ public:
         float drive = 0.1f, click = 0.25f, leakage = 0.15f, reverb = 0.15f;
         float volume = 0.75f;
     };
+
+    struct Preset { const char* name; Params params; };
+    static const std::vector<Preset>& presets();
+    static Params validated(Params);
+    static juce::ValueTree toValueTree(const Params&);
+    static Params fromValueTree(const juce::ValueTree&);   // missing values keep their defaults
 
     void prepare(double sampleRate, int maxBlock);
     void reset();
