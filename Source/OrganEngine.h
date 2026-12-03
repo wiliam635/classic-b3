@@ -1,0 +1,65 @@
+// Classic B3: tonewheel organ engine (91 free-running wheels, one drawbar set).
+#pragma once
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <memory>
+#include <vector>
+
+class OrganEngine
+{
+public:
+    struct Params
+    {
+        std::array<int, 9> bars {8, 8, 8, 0, 0, 0, 0, 0, 0};
+        int percussion = 0;            // 0 off, 1 = 2nd harmonic, 2 = 3rd harmonic
+        bool percSoft = false, percSlow = false;
+        int vibrato = 0;               // 0 off, 1..3 = V1..V3, 4..6 = C1..C3
+        int leslie = 1;                // 0 stop, 1 slow, 2 fast
+        float drive = 0.1f, click = 0.25f, leakage = 0.15f, reverb = 0.15f;
+        float volume = 0.75f;
+    };
+
+    void prepare(double sampleRate, int maxBlock);
+    void reset();
+    // Adds nothing: overwrites the buffer (1 or 2 channels) with the organ output.
+    void process(juce::AudioBuffer<float>&, const juce::MidiBuffer&, const Params&);
+
+private:
+    static constexpr int numWheels = 91, lowestWheelNote = 24, numKeys = 128;
+
+    struct Contact { int wheel = 0, delay = 0; float level = 0; };
+    struct Key
+    {
+        bool down = false, sustained = false, sounding = false;
+        std::array<Contact, 9> contacts {};
+        float noise = 0;
+    };
+
+    void handle(const juce::MidiMessage&, const Params&);
+    void noteOn(int note, const Params&);
+    void noteOff(int note);
+    float render(int start, int count, const Params&);
+    static int wheelFor(int note, int bar);
+    float random();
+    static float read(const std::vector<float>&, int writePos, float delaySamples);
+
+    double rate = 48000.0;
+    std::array<Key, numKeys> keys {};
+    std::array<double, numWheels> phase {}, step {};
+    std::array<juce::SmoothedValue<float>, 9> bars;
+    juce::SmoothedValue<float> drive, leakage, volume, expression, midiVolume, vibDepth, vibWet;
+    bool sustain = false;
+    float percEnv = 0, percStep = 1;
+    int percHarmonic = 0;
+    uint32_t seed = 0x2545f491u;
+
+    std::vector<float> mono;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+
+    std::vector<float> vibLine, hornLine, drumLine;
+    int vibPos = 0, rotorPos = 0;
+    double vibPhase = 0, hornPhase = 0, drumPhase = 0.37;
+    float hornSpeed = 0, drumSpeed = 0, crossover = 0, dcX = 0, dcY = 0;
+    juce::Reverb reverb;
+};
