@@ -1,5 +1,6 @@
 // Offline sound checks: finite output, headroom, level, pitch, percussion, release and Leslie stereo.
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -213,6 +214,53 @@ int main()
         p.bars[0] = 99; p.drive = NAN; p.leslie = -3;
         const auto v = OrganEngine::validated(p);
         check(v.bars[0] == 8 && std::isfinite(v.drive) && v.leslie == 0, "validacao");
+    }
+
+    {   // Rotary cabinet controls.
+        auto p = base; p.reverb = 0; p.leslie = 2;
+        const auto reference = render(p, chord, 3.0);
+        const auto differs = [&](const OrganEngine::Params& q, const char* name)
+        {
+            const auto r = render(q, chord, 3.0);
+            double d = 0;
+            for (size_t i = 0; i < r.l.size(); ++i) d += std::abs(r.l[i] - reference.l[i]) + std::abs(r.r[i] - reference.r[i]);
+            check(d / (double) r.l.size() > 1.0e-3, juce::String("controle sem efeito: ") + name);
+            check(r.finite && r.peak() <= 0.995f, juce::String("rotary estoura: ") + name);
+        };
+        auto q = p; q.hornSpeed = 1; differs(q, "horn");
+        q = p; q.drumSpeed = 0; differs(q, "drum speed");
+        q = p; q.drumGain = 1; differs(q, "drum gain");
+        q = p; q.distance = 1; differs(q, "distance");
+        q = p; q.reflections = 1; differs(q, "reflections");
+        q = p; q.acceleration = 1; differs(q, "acceleration");
+        q = p; q.mics = 1; differs(q, "XY");
+        for (bool power : {false, true})
+        {
+            q = p; q.rotaryPower = power; q.mics = power ? 2 : 0;   // bypass and mono mics: identical channels
+            const auto r = render(q, chord, 2.0);
+            double d = 0;
+            for (size_t i = 0; i < r.l.size(); ++i) d = std::max(d, (double) std::abs(r.l[i] - r.r[i]));
+            check(d < 1.0e-6, power ? "mics mono" : "rotary desligado");
+        }
+    }
+
+    {   // Interface snapshots (set B3_SCREENSHOTS to a folder).
+        const auto folder = juce::SystemStats::getEnvironmentVariable("B3_SCREENSHOTS", {});
+        B3Processor processor;
+        std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+        check(editor != nullptr && editor->getWidth() > 0, "editor");
+        if (folder.isNotEmpty())
+        {
+            auto* b3 = dynamic_cast<B3Editor*>(editor.get());
+            for (bool rotary : {false, true})
+            {
+                b3->showRotary(rotary);
+                juce::File file = juce::File(folder).getChildFile(rotary ? "rotary.png" : "principal.png");
+                file.deleteFile();
+                juce::FileOutputStream stream(file);
+                juce::PNGImageFormat().writeImageToStream(b3->createComponentSnapshot(b3->getLocalBounds()), stream);
+            }
+        }
     }
 
     {   // Leslie: moving stereo image; fast modulates faster than slow; balance stays centred on average.

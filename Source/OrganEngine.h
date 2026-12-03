@@ -22,6 +22,11 @@ public:
         int leslie = 1;                // 0 stop, 1 slow, 2 fast
         float drive = 0.1f, click = 0.25f, leakage = 0.15f, reverb = 0.15f;
         float volume = 0.75f;
+        // Rotary cabinet. The defaults are the reference voicing.
+        bool rotaryPower = true;       // false = speaker simulation bypassed
+        int mics = 0;                  // 0 wide pair, 1 XY pair, 2 mono
+        float hornSpeed = 0.5f, drumSpeed = 0.5f, drumGain = 0.5f, distance = 0.3f,
+              reflections = 0.0f, acceleration = 0.5f;
     };
 
     struct Preset { const char* name; Params params; };

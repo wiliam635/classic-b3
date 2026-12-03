@@ -44,7 +44,7 @@ private:
     void handleAsyncUpdate() override;
 
     OrganEngine engine;
-    std::array<std::atomic<float>*, 19> values {};
+    std::array<std::atomic<float>*, 27> values {};
     std::array<std::atomic<int>, 128> ccMap;      // controller -> parameter index, -1 free
     std::array<std::atomic<int>, 128> pending;    // controller value waiting for the message thread
     std::atomic<bool> learning { false };

@@ -26,6 +26,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     knob("leakage", "Leakage", 0.15f);
     knob("reverb", "Reverb", 0.12f);
     knob("volume", "Volume", 0.75f);
+    l.add(std::make_unique<AudioParameterBool>(id("rotaryPower"), "Rotary Power", true));
+    l.add(std::make_unique<AudioParameterChoice>(id("mics"), "Mic Setup", StringArray {"Wide", "XY", "Mono"}, 0));
+    knob("hornSpeed", "Horn Speed", 0.5f);
+    knob("drumSpeed", "Drum Speed", 0.5f);
+    knob("drumGain", "Drum Gain", 0.5f);
+    knob("distance", "Mic Distance", 0.3f);
+    knob("reflections", "Reflections", 0.0f);
+    knob("acceleration", "Acceleration", 0.5f);
     return l;
 }
 }
@@ -34,7 +42,8 @@ juce::StringArray B3Processor::parameterIds()
 {
     return {"bar0", "bar1", "bar2", "bar3", "bar4", "bar5", "bar6", "bar7", "bar8",
             "perc", "percSoft", "percSlow", "vibrato", "leslie", "drive", "click",
-            "leakage", "reverb", "volume"};
+            "leakage", "reverb", "volume",
+            "rotaryPower", "mics", "hornSpeed", "drumSpeed", "drumGain", "distance", "reflections", "acceleration"};
 }
 
 B3Processor::B3Processor()
@@ -85,6 +94,14 @@ OrganEngine::Params B3Processor::readParams() const
     p.leakage = v(16);
     p.reverb = v(17);
     p.volume = v(18);
+    p.rotaryPower = v(19) > 0.5f;
+    p.mics = juce::roundToInt(v(20));
+    p.hornSpeed = v(21);
+    p.drumSpeed = v(22);
+    p.drumGain = v(23);
+    p.distance = v(24);
+    p.reflections = v(25);
+    p.acceleration = v(26);
     return p;
 }
 

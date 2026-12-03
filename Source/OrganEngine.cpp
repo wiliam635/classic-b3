@@ -27,17 +27,17 @@ float barLevel(int position) { return position <= 0 ? 0.0f : std::pow(10.0f, (fl
 
 const std::vector<OrganEngine::Preset>& OrganEngine::presets()
 {
-    const auto make = [](std::array<int, 9> bars, int perc, int vibrato, int leslie,
-                         float drive, float click, float reverb)
+    const auto make = [](std::array<int, 9> b, int perc, int vib, int rotor,
+                         float dr, float ck, float rv)
     {
         Params p;
-        p.bars = bars;
+        p.bars = b;
         p.percussion = perc;
-        p.vibrato = vibrato;
-        p.leslie = leslie;
-        p.drive = drive;
-        p.click = click;
-        p.reverb = reverb;
+        p.vibrato = vib;
+        p.leslie = rotor;
+        p.drive = dr;
+        p.click = ck;
+        p.reverb = rv;
         return p;
     };
     static const std::vector<Preset> list {
@@ -65,6 +65,13 @@ OrganEngine::Params OrganEngine::validated(Params p)
     p.leakage = unit(p.leakage, d.leakage);
     p.reverb = unit(p.reverb, d.reverb);
     p.volume = unit(p.volume, d.volume);
+    p.mics = juce::jlimit(0, 2, p.mics);
+    p.hornSpeed = unit(p.hornSpeed, d.hornSpeed);
+    p.drumSpeed = unit(p.drumSpeed, d.drumSpeed);
+    p.drumGain = unit(p.drumGain, d.drumGain);
+    p.distance = unit(p.distance, d.distance);
+    p.reflections = unit(p.reflections, d.reflections);
+    p.acceleration = unit(p.acceleration, d.acceleration);
     return p;
 }
 
@@ -83,6 +90,14 @@ juce::ValueTree OrganEngine::toValueTree(const Params& source)
     t.setProperty("leakage", p.leakage, nullptr);
     t.setProperty("reverb", p.reverb, nullptr);
     t.setProperty("volume", p.volume, nullptr);
+    t.setProperty("rotaryPower", p.rotaryPower, nullptr);
+    t.setProperty("mics", p.mics, nullptr);
+    t.setProperty("hornSpeed", p.hornSpeed, nullptr);
+    t.setProperty("drumSpeed", p.drumSpeed, nullptr);
+    t.setProperty("drumGain", p.drumGain, nullptr);
+    t.setProperty("distance", p.distance, nullptr);
+    t.setProperty("reflections", p.reflections, nullptr);
+    t.setProperty("acceleration", p.acceleration, nullptr);
     return t;
 }
 
@@ -100,6 +115,14 @@ OrganEngine::Params OrganEngine::fromValueTree(const juce::ValueTree& t)
     p.leakage = t.getProperty("leakage", p.leakage);
     p.reverb = t.getProperty("reverb", p.reverb);
     p.volume = t.getProperty("volume", p.volume);
+    p.rotaryPower = t.getProperty("rotaryPower", p.rotaryPower);
+    p.mics = t.getProperty("mics", p.mics);
+    p.hornSpeed = t.getProperty("hornSpeed", p.hornSpeed);
+    p.drumSpeed = t.getProperty("drumSpeed", p.drumSpeed);
+    p.drumGain = t.getProperty("drumGain", p.drumGain);
+    p.distance = t.getProperty("distance", p.distance);
+    p.reflections = t.getProperty("reflections", p.reflections);
+    p.acceleration = t.getProperty("acceleration", p.acceleration);
     return validated(p);
 }
 
@@ -325,11 +348,17 @@ void OrganEngine::process(juce::AudioBuffer<float>& out, const juce::MidiBuffer&
     rp.dryLevel = 0.5f;           // juce::Reverb scales dry by 2
     reverb.setParameters(rp);
 
-    const float hornTarget = p.leslie == 0 ? 0.0f : p.leslie == 1 ? 0.80f : 6.7f;
-    const float drumTarget = p.leslie == 0 ? 0.0f : p.leslie == 1 ? 0.67f : 5.9f;
+    const float hornScale = std::exp2(p.hornSpeed - 0.5f), drumScale = std::exp2(p.drumSpeed - 0.5f);
+    const float hornTarget = hornScale * (p.leslie == 0 ? 0.0f : p.leslie == 1 ? 0.80f : 6.7f);
+    const float drumTarget = drumScale * (p.leslie == 0 ? 0.0f : p.leslie == 1 ? 0.67f : 5.9f);
+    const float lag = std::pow(4.0f, 0.5f - p.acceleration);   // higher acceleration = shorter ramps
+    const float drumLevel = 2.0f * p.drumGain;
+    const float swing = 1.3f - p.distance;                     // far microphones hear less movement
+    const float room = 0.45f * p.reflections;
+    const double micShift = p.mics == 0 ? 0.30 : p.mics == 1 ? 0.14 : 0.0;
     // One-pole rotor inertia: the light horn speeds up much quicker than the drum.
     const auto inertia = [this](double seconds) { return 1.0f - (float) std::exp(-1.0 / (rate * seconds)); };
-    const float hornUp = inertia(0.35), hornDown = inertia(0.5), drumUp = inertia(1.8), drumDown = inertia(1.5);
+    const float hornUp = inertia(0.35 * lag), hornDown = inertia(0.5 * lag), drumUp = inertia(1.8 * lag), drumDown = inertia(1.5 * lag);
     const float cross = 1.0f - std::exp(-twoPi * 800.0f / (float) rate);
 
     auto event = midi.cbegin();
@@ -398,13 +427,16 @@ void OrganEngine::process(juce::AudioBuffer<float>& out, const juce::MidiBuffer&
             float lr[2];
             for (int mic = 0; mic < 2; ++mic)
             {
-                const double shift = mic == 0 ? 0.0 : 0.30;   // microphones ~110 degrees apart
+                const double shift = mic == 0 ? 0.0 : micShift;
                 const auto wrap = [](double a) { return a - std::floor(a); };
                 const float h = sine(wrap(hornPhase + shift)), hc = sine(wrap(hornPhase + shift + 0.25));
-                const float d = sine(wrap(drumPhase + shift)), dc = sine(wrap(drumPhase + shift + 0.25));
-                const float horn = read(hornLine, rotorPos, (float) ((0.0012 + 0.00022 * h) * rate)) * (0.70f + 0.42f * hc);
-                const float drum = read(drumLine, rotorPos, (float) ((0.0018 + 0.00012 * d) * rate)) * (0.88f + 0.18f * dc);
-                lr[mic] = horn + drum;
+                const float ds = sine(wrap(drumPhase + shift)), dc = sine(wrap(drumPhase + shift + 0.25));
+                const float horn = read(hornLine, rotorPos, (float) ((0.0012 + 0.00022 * swing * h) * rate)) * (0.70f + 0.42f * swing * hc);
+                const float drum = read(drumLine, rotorPos, (float) ((0.0018 + 0.00012 * swing * ds) * rate)) * (0.88f + 0.18f * swing * dc);
+                // Early reflections from the walls around the cabinet.
+                const float walls = room * (read(hornLine, rotorPos, (float) ((mic == 0 ? 0.0071 : 0.0093) * rate))
+                                            + read(drumLine, rotorPos, (float) ((mic == 0 ? 0.0127 : 0.0111) * rate)));
+                lr[mic] = p.rotaryPower ? horn + drumLevel * drum + walls : y;
             }
             rotorPos = (rotorPos + 1) % (int) hornLine.size();
             left[s] = lr[0];
